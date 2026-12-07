@@ -8,6 +8,11 @@ const BASE = import.meta.env.BASE_URL;
 const APP_URL = '/app';
 const MARK = `${BASE}mark.svg`;
 
+// Phones get a radically lighter page: a 540p hero loop and no second video
+// at all — iOS Safari kills tabs that hold two decoded 720p videos in memory.
+const IS_PHONE = typeof window !== 'undefined'
+  && window.matchMedia('(max-width: 768px)').matches;
+
 /* Shared motion variants */
 const fadeUp = {
   hidden: { opacity: 0, y: 24 },
@@ -80,10 +85,10 @@ function Hero() {
     <header className="hero" ref={ref}>
       <div className="hero-fallback" />
       <motion.video
-        style={{ scale: videoScale }}
+        style={IS_PHONE ? undefined : { scale: videoScale }}
         autoPlay muted loop playsInline
         poster={`${BASE}hero-poster.jpg`}
-        src={`${BASE}hero.mp4`}
+        src={`${BASE}${IS_PHONE ? 'hero-mobile.mp4' : 'hero.mp4'}`}
       />
       <div className="hero-shade" />
       <motion.div className="hero-content" style={{ y: textY, opacity: textOpacity }}
@@ -167,10 +172,18 @@ function Scrub() {
   return (
     <section className="scrub" id="how" ref={wrap}>
       <div className="scrub-sticky">
-        <video ref={video} muted playsInline preload="auto"
-          poster={`${BASE}aerial-poster.jpg`} src={`${BASE}aerial.mp4`} />
-        <img className="scrub-poster" src={`${BASE}aerial-poster.jpg`} alt=""
-          style={{ opacity: primed ? 0 : 1 }} />
+        {/* Phones skip the scrubbed video entirely — the still + caption
+            crossfades keep the storytelling without the memory bill. */}
+        {IS_PHONE ? (
+          <img className="scrub-poster" src={`${BASE}aerial-poster.jpg`} alt="" />
+        ) : (
+          <>
+            <video ref={video} muted playsInline preload="auto"
+              poster={`${BASE}aerial-poster.jpg`} src={`${BASE}aerial.mp4`} />
+            <img className="scrub-poster" src={`${BASE}aerial-poster.jpg`} alt=""
+              style={{ opacity: primed ? 0 : 1 }} />
+          </>
+        )}
         <div className="scrub-shade" />
         {SCRUB_STEPS.map((s) => (
           <ScrubCaption key={s.step} progress={scrollYProgress} {...s} />
