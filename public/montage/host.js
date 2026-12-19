@@ -153,7 +153,7 @@ async function openMontage(id) {
   bindTopbar();
   try {
     const d = await api(`/montage/api/montages/${id}`);
-    state.m = d.montage; state.items = []; state.version = 0;
+    state.m = devLinks(d.montage); state.items = []; state.version = 0;
   } catch (e) { return message(e.message); }
   renderDetail();
   await loadItems();
@@ -246,7 +246,7 @@ function renderStats() {
 async function save(fields, msg) {
   try {
     const d = await api(`/montage/api/montages/${state.m.id}`, { method: 'PATCH', body: JSON.stringify(fields) });
-    state.m = { ...state.m, ...d.montage };
+    state.m = { ...state.m, ...devLinks(d.montage) };
     renderStats();
     if (msg) toast(msg);
   } catch (e) { toast(e.message); }
@@ -254,6 +254,15 @@ async function save(fields, msg) {
 
 function copy(text) {
   navigator.clipboard?.writeText(text).then(() => toast('Link copied.'), () => toast(text));
+}
+
+// `wrangler dev` reports the production hostname to the worker, so links it
+// builds point at the live site. When this page is served from the dev
+// server, rebase them onto it.
+function devLinks(m) {
+  if (!/^(localhost|127\.0\.0\.1)$/.test(location.hostname) || !m?.links) return m;
+  const rebase = (u) => location.origin + new URL(u).pathname;
+  return { ...m, links: { guest: rebase(m.links.guest), show: rebase(m.links.show) } };
 }
 
 /* ---------- Uploads grid ---------- */

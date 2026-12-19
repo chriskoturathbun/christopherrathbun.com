@@ -170,6 +170,7 @@
         ev.link_url ? '<a class="link-btn" href="' + esc(ev.link_url) + '" target="_blank" rel="noopener noreferrer">🔗 Link</a>' : '',
         ev.playlist_url ? '<a class="link-btn" href="' + esc(ev.playlist_url) + '" target="_blank" rel="noopener noreferrer">🎵 Playlist</a>' : '',
         ev.registry_url ? '<a class="link-btn" href="' + esc(ev.registry_url) + '" target="_blank" rel="noopener noreferrer">🎁 Registry</a>' : '',
+        state.montage ? '<a class="link-btn" href="' + esc(state.montage.guest) + '">📸 ' + (state.montage.open ? 'Add your photos' : 'See the photos') + '</a>' : '',
       ].filter(Boolean).join('');
 
       var html = doneBanner +
@@ -503,6 +504,7 @@
       state.goingCount = data.going_count || 0;
       state.maybeCount = data.maybe_count || 0;
       state.comments = data.comments || [];
+      state.montage = data.montage || null;
       state.datePoll = data.date_poll || null;
       state.survey = data.survey || null;
       state.plusOnes = (data.guest && data.guest.plus_ones) || 0;

@@ -2,6 +2,7 @@
 // from a link with no account and no questions. Host side is Clerk-gated;
 // the guest side is identified purely by an unguessable token in the URL.
 import { normalizePhone } from './reminders.js';
+import { montageForEvent } from './montage.js';
 import { verifyClerkJWT, getClerkUserEmail } from './reminders-clerk.js';
 import { sendResendEmail, sendTwilioSms } from './reminders-alerts.js';
 
@@ -1203,6 +1204,7 @@ async function handleLinkLookup(env, token, url) {
       survey: await surveyForGuest(env, shared, null),
       ...(await guestListPayload(env, shared, seen)),
       comments: shared.allow_comments ? await commentList(env, shared.id) : [],
+      montage: await montageForEvent(env, shared.id),
     });
   }
 
@@ -1217,6 +1219,7 @@ async function handleLinkLookup(env, token, url) {
     survey: await surveyForGuest(env, ev, guest.id),
     ...(await guestListPayload(env, ev, guest.rsvp !== 'pending')),
     comments: ev.allow_comments ? await commentList(env, ev.id) : [],
+    montage: await montageForEvent(env, ev.id),
   });
 }
 

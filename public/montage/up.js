@@ -87,7 +87,7 @@ function bindPicking() {
     renderQueue();
   });
   window.addEventListener('beforeunload', (e) => {
-    if (state.queue.some(j => j.status === 'queued' || j.status === 'uploading' || j.status === 'preparing')) {
+    if (state.queue.some(j => ['waiting', 'preparing', 'queued', 'uploading'].includes(j.status))) {
       e.preventDefault(); e.returnValue = '';
     }
   });
@@ -99,17 +99,34 @@ let seq = 0;
 function addFiles(files) {
   if (!files.length) return;
   for (const file of files) {
-    const job = { id: ++seq, file, type: normalizeType(file.type, file.name), status: 'preparing', progress: 0, msg: 'Checking…', thumb: null, row: null };
+    const job = { id: ++seq, file, type: normalizeType(file.type, file.name), status: 'waiting', progress: 0, msg: 'Waiting…', thumb: null, row: null };
     state.queue.push(job);
-    prepare(job);
   }
   renderQueue();
   keepAwake();
+  runPrep();
+}
+
+// Files are prepared one at a time, in the order they were picked. A phone
+// that picks twenty 12-megapixel photos would otherwise decode all twenty at
+// once (about a gigabyte) and Safari would kill the tab. It also means files
+// reach the server — and the gallery — in the order the guest chose them.
+let prepping = false;
+async function runPrep() {
+  if (prepping) return;
+  prepping = true;
+  try {
+    for (let job; (job = state.queue.find(j => j.status === 'waiting'));) {
+      job.status = 'preparing'; job.msg = 'Checking…'; updateRow(job);
+      await prepare(job);
+    }
+  } finally { prepping = false; }
 }
 
 /* ---------- Per-file preparation ---------- */
 
 async function prepare(job) {
+  // (called only from runPrep, one file at a time)
   const kind = kindFor(job.type);
   try {
     if (kind === 'video') {
@@ -260,6 +277,10 @@ function pump() {
   renderSummary();
 }
 
+// Items are registered on the server one at a time, in queue order, so three
+// parallel uploads can't race each other into the wrong gallery order.
+let createChain = Promise.resolve();
+
 class HttpError extends Error {
   constructor(status, msg) { super(msg); this.status = status; }
 }
@@ -306,11 +327,13 @@ async function upload(job) {
   job.msg = 'Uploading…'; job.progress = 0.02; updateRow(job);
   try {
     if (!job.item) {
-      job.item = await withRetry(() => postJson(`${API}/items`, {
+      const turn = createChain;
+      let release; createChain = new Promise(r => { release = r; });
+      try { await turn; job.item = await withRetry(() => postJson(`${API}/items`, {
         contentType: job.type, filename: job.file.name, bytes: job.file.size,
         durationMs: job.durationMs ?? null, width: job.width || null, height: job.height || null,
         name: cleanName($('name').value),
-      }));
+      })); } finally { release(); }
     }
     const headers = { 'x-upload-key': job.item.uploadKey };
     const displayShare = job.display ? Math.min(0.15, job.display.size / (job.display.size + job.file.size)) : 0;
@@ -413,7 +436,7 @@ async function keepAwake() {
   try { if (!wakeLock && 'wakeLock' in navigator) wakeLock = await navigator.wakeLock.request('screen'); } catch {}
 }
 function maybeRelease() {
-  if (state.queue.some(j => ['preparing', 'queued', 'uploading'].includes(j.status))) return;
+  if (state.queue.some(j => ['waiting', 'preparing', 'queued', 'uploading'].includes(j.status))) return;
   if (wakeLock) { wakeLock.release().catch(() => {}); wakeLock = null; }
 }
 

@@ -639,6 +639,48 @@
       return '<span class="pill ' + esc(r) + '"><span class="dot"></span>' + (labels[r] || r) + '</span>';
     }
 
+    /* ---- Montage (its own app at /montage; linked here, never stored on the event) ---- */
+    async function loadMontageCard(eventId) {
+      var card = document.getElementById('montage-card');
+      if (!card) return;
+      var data;
+      try { var res = await authFetch('/montage/api/montages?event_id=' + encodeURIComponent(eventId)); data = await res.json(); if (!res.ok) throw new Error(data.error); }
+      catch (e) { card.innerHTML = '<h3>📸 Montage</h3><p class="muted" style="margin:0;font-size:14px">Couldn\'t load Montage right now.</p>'; return; }
+      var m = data.montage;
+      if (!m) {
+        card.innerHTML = '<h3>📸 Montage — a live slideshow of everyone\'s photos</h3>' +
+          '<p class="muted" style="margin:0 0 12px;font-size:14px">Guests scan a QR code (or tap a button on their invite) to add photos and short videos — no app, no sign-up. They play on a TV as they arrive, with music, and you download every original afterwards.</p>' +
+          '<button class="btn btn-sm" id="montage-on">Turn on Montage</button>';
+        document.getElementById('montage-on').addEventListener('click', async function () {
+          this.disabled = true;
+          try {
+            var r = await authFetch('/montage/api/montages', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ event_id: eventId }) });
+            var d = await r.json();
+            if (!r.ok) throw new Error(d.error || 'Could not turn on Montage.');
+            toast('Montage is on — guests see "Add your photos" on their invite.');
+            loadMontageCard(eventId);
+          } catch (err) { toast(err.message); this.disabled = false; }
+        });
+        return;
+      }
+      card.innerHTML = '<h3>📸 Montage · ' + m.stats.items + ' upload' + (m.stats.items === 1 ? '' : 's') + (m.status === 'open' ? '' : ' · uploads closed') + '</h3>' +
+        '<div style="display:flex;gap:16px;align-items:center;flex-wrap:wrap">' +
+          '<div id="montage-qr" style="width:120px;height:120px;background:#fff;border-radius:12px;overflow:hidden;flex:none"></div>' +
+          '<div style="display:flex;gap:8px;flex-wrap:wrap">' +
+            '<a class="copy-chip" style="text-decoration:none" href="' + esc(m.links.show) + '" target="_blank" rel="noopener">▶ Open slideshow</a>' +
+            '<button class="copy-chip" id="montage-copy">🔗 Copy upload link</button>' +
+            '<a class="copy-chip" style="text-decoration:none" href="/montage#/m/' + esc(m.id) + '">⚙️ Manage, print QR &amp; download album</a>' +
+          '</div>' +
+        '</div>';
+      document.getElementById('montage-copy').addEventListener('click', function () {
+        navigator.clipboard.writeText(m.links.guest).then(function () { toast('Upload link copied.'); });
+      });
+      try {
+        var mod = await import('/montage/qr.js');
+        document.getElementById('montage-qr').innerHTML = await mod.qrSvg(m.links.guest);
+      } catch (e) { var q = document.getElementById('montage-qr'); if (q) q.style.display = 'none'; }
+    }
+
     function renderDetail() {
       var ev = state.detail.event;
       var guests = state.detail.guests;
@@ -714,6 +756,8 @@
             (ev.status === 'active' ? '<button class="copy-chip" id="cancel-ev">Cancel event</button>' : '') +
           '</div>' +
         '</div>' +
+
+        '<div class="glass sec-card" id="montage-card"><h3>📸 Montage — guests add photos, they play live</h3><p class="muted" style="margin:0;font-size:14px">Loading…</p></div>' +
 
         (poll && poll.length ? '<div class="glass sec-card">' +
           '<h3>📊 Date poll — guests are voting</h3>' +
@@ -848,6 +892,7 @@
         '</div>' : '');
 
       document.getElementById('back').addEventListener('click', function () { loadEvents(); });
+      loadMontageCard(ev.id);
       document.getElementById('copy-share').addEventListener('click', function () {
         navigator.clipboard.writeText(ev.share_link).then(function () { toast('Open invite link copied — anyone with it can RSVP.'); });
       });

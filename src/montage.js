@@ -394,7 +394,7 @@ async function handleDeleteMontage(env, m) {
 
 async function handleHostItems(env, m) {
   const rows = await env.DB.prepare(
-    `SELECT * FROM montage_items WHERE montage_id = ? ORDER BY created_at DESC LIMIT ${MAX_ITEMS_PER_MONTAGE}`
+    `SELECT * FROM montage_items WHERE montage_id = ? ORDER BY rowid DESC LIMIT ${MAX_ITEMS_PER_MONTAGE}`
   ).bind(m.id).all();
   return json({
     version: m.version,
@@ -455,7 +455,7 @@ async function handleFeed(env, m, url) {
     `SELECT id, kind, content_type, original_key, display_key, width, height, uploader_name, created_at
        FROM montage_items
       WHERE montage_id = ? AND hidden = 0 AND (display_key IS NOT NULL OR original_key IS NOT NULL)
-      ORDER BY created_at ASC, id ASC LIMIT ${MAX_ITEMS_PER_MONTAGE}`
+      ORDER BY rowid ASC LIMIT ${MAX_ITEMS_PER_MONTAGE}`
   ).bind(m.id).all();
   const items = (rows.results || []).map(r => feedItem(r, m.id)).filter(i => i.display || i.video || i.original);
   return json({ ...base, items });
