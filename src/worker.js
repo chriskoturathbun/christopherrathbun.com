@@ -6,6 +6,7 @@ import { handleReminders } from './reminders.js';
 import { handleDishes } from './dishes.js';
 import { handleParties, runPartyReminders } from './parties.js';
 import { handleDreamlist } from './dreamlist.js';
+import { handleMontage } from './montage.js';
 import { runReconciler, runPreScheduler, runWebhookFallback } from './reminders.js';
 
 function newGameId() {
@@ -104,6 +105,11 @@ export default {
       return Response.redirect(url.toString(), 301);
     }
     if (url.hostname === 'partyplusone.com') {
+      // Montage guest pages, their API and media — party montages hand guests
+      // a partyplusone.com link. Hosts manage montages on christopherrathbun.com.
+      if (path.startsWith('/m/') || path.startsWith('/montage/api/m/') || path.startsWith('/montage/media/')) {
+        return handleMontage(request, env, url);
+      }
       // Guest links + the app + its API keep their existing paths.
       if (path.startsWith('/e/') || path === '/parties' || path === '/parties/' || path.startsWith('/parties/')) {
         return handleParties(request, env, url);
@@ -150,6 +156,11 @@ export default {
     // Dreamlist — a shared dream list (/d/<token> is the short invite link)
     if (path === '/dreamlist' || path === '/dreamlist/' || path.startsWith('/dreamlist/') || path.startsWith('/d/')) {
       return handleDreamlist(request, env, url);
+    }
+
+    // Montage — QR photo collection + live slideshow (/m/<token> is the guest link)
+    if (path === '/montage' || path === '/montage/' || path.startsWith('/montage/') || path.startsWith('/m/')) {
+      return handleMontage(request, env, url);
     }
 
     // Sentry error dashboard (private, Google-auth gated)
