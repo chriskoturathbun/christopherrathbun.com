@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#0b0710" />
+  <title>Montage — everyone's photos, one live slideshow</title>
+  <meta name="description" content="Put a QR code on the wall. Guests scan it and add their photos and videos — no app, no sign-up — and they play on the big screen as they arrive." />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%93%B8%3C/text%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="/montage/montage.css" />
+  <link rel="stylesheet" href="/montage/host.css" />
+  <script
+    async crossorigin="anonymous"
+    data-clerk-publishable-key="pk_live_Y2xlcmsuY2hyaXN0b3BoZXJyYXRoYnVuLmNvbSQ"
+    src="https://clerk.christopherrathbun.com/npm/@clerk/clerk-js@5/dist/clerk.browser.js"
+    type="text/javascript"></script>
+</head>
+<body>
+  <div class="fluid-bg"></div>
+  <main class="wrap host" id="root">
+    <p class="muted" style="text-align:center;padding-top:30vh">Loading…</p>
+  </main>
+  <div class="toast" id="toast"></div>
+  <script type="module" src="/montage/host.js"></script>
+</body>
+</html>

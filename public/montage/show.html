@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#000000" />
+  <title>Slideshow</title>
+  <!--OG-->
+  <meta name="robots" content="noindex" />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%8E%9E%3C/text%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="/montage/montage.css" />
+  <link rel="stylesheet" href="/montage/show.css" />
+</head>
+<body class="show">
+  <div id="stage">
+    <div class="slide" id="slide-a"></div>
+    <div class="slide" id="slide-b"></div>
+  </div>
+
+  <div class="caption" id="caption" hidden></div>
+  <div class="ribbon" id="ribbon" hidden></div>
+
+  <aside class="corner" id="corner">
+    <div class="corner-qr" id="corner-qr"></div>
+    <div class="corner-text">
+      <strong>Add your photos</strong>
+      <span id="corner-url"></span>
+    </div>
+  </aside>
+
+  <section class="empty-show" id="empty" hidden>
+    <div class="em" id="empty-emoji">📸</div>
+    <h1 id="empty-title">Montage</h1>
+    <p>Scan to add the first photo — it'll appear right here.</p>
+    <div class="big-qr" id="big-qr"></div>
+    <div class="muted" id="big-url"></div>
+  </section>
+
+  <div class="controls" id="controls">
+    <button id="c-music" title="Music on/off (M)">🔊</button>
+    <select id="c-track" title="Music"></select>
+    <button id="c-pause" title="Pause (space)">⏸</button>
+    <button id="c-next" title="Next (→)">⏭</button>
+    <button id="c-fs" title="Full screen (F)">⛶</button>
+  </div>
+
+  <section class="gate" id="gate">
+    <div class="fluid-bg"></div>
+    <div class="gate-inner">
+      <div class="em" id="gate-emoji">📸</div>
+      <h1 id="gate-title">Loading…</h1>
+      <p class="muted" id="gate-sub">Live slideshow — new photos appear as guests add them.</p>
+      <button class="btn btn-xl" id="start" disabled>▶ Start the show</button>
+      <label class="gate-music"><input type="checkbox" id="gate-music" checked /> Play music</label>
+    </div>
+  </section>
+
+  <script type="module" src="/montage/show.js"></script>
+</body>
+</html>

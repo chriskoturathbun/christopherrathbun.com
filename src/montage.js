@@ -613,6 +613,13 @@ async function serveHostPage(request, env, url) {
 
 export async function handleMontage(request, env, url) {
   const path = url.pathname;
+  // Under `wrangler dev`, links and QR codes should point at the dev server,
+  // not production.
+  if (isLocalDev(request, env)) {
+    env = Object.create(env, {
+      PUBLIC_BASE_URL: { value: url.origin }, PARTY_BASE_URL: { value: url.origin },
+    });
+  }
   const method = request.method;
 
   // Guest page and slideshow.
