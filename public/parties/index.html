@@ -483,7 +483,9 @@
         (attending
           ? '<div class="topbar" style="margin-top:34px"><h1 style="margin:0;font-size:22px">You\'re attending</h1></div>' +
             '<div class="event-grid">' + attending + '</div>'
-          : '');
+          : '') +
+        '<div class="glass sec-card" id="agent-card" style="margin-top:34px"></div>';
+      loadAgentCard();
       document.getElementById('new-tile').addEventListener('click', renderCreate);
       Array.prototype.forEach.call(document.querySelectorAll('.event-tile[data-id]'), function (el) {
         el.addEventListener('click', function (e) { if (e.target.closest('[data-strip]')) return; openDetail(el.getAttribute('data-id')); });
@@ -491,6 +493,59 @@
       Array.prototype.forEach.call(document.querySelectorAll('.event-tile[data-href]'), function (el) {
         el.addEventListener('click', function (e) { if (e.target.closest('[data-strip]')) return; location.href = el.getAttribute('data-href'); });
       });
+    }
+
+    /* ---- Connect an AI agent (MCP) ---- */
+    var MCP_URL = 'https://partyplusone.com/mcp';
+    async function loadAgentCard(justCreated) {
+      var card = document.getElementById('agent-card');
+      if (!card) return;
+      var data;
+      try { var res = await authFetch('/parties/api/agent-tokens'); data = await res.json(); if (!data.ok) throw new Error(data.error); }
+      catch (e) { card.innerHTML = '<h3>🤖 Connect an AI agent</h3><p class="muted" style="margin:0;font-size:14px">Couldn\'t load agent tokens right now.</p>'; return; }
+      var rows = data.tokens.map(function (t) {
+        return '<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;padding:8px 0;border-top:1px solid rgba(255,255,255,0.07);font-size:14px">' +
+          '<span><strong>' + esc(t.name) + '</strong> <span class="muted">· ends in …' + esc(t.hint) + ' · ' + (t.last_used_at ? 'last used ' + esc(new Date(t.last_used_at.replace(' ', 'T') + 'Z').toLocaleDateString([], { month: 'short', day: 'numeric' })) : 'never used') + '</span></span>' +
+          '<button class="copy-chip" style="font-size:12px;padding:4px 10px" data-revoke="' + esc(t.id) + '">Revoke</button></div>';
+      }).join('');
+      var shown = '';
+      if (justCreated) {
+        var cmd = 'claude mcp add --transport http party-plus-one ' + MCP_URL + ' --header "Authorization: Bearer ' + justCreated + '"';
+        shown = '<div style="margin:12px 0;padding:14px;border-radius:14px;background:rgba(110,231,168,0.08);border:1px solid rgba(110,231,168,0.3)">' +
+          '<div style="font-size:14px;margin-bottom:8px"><strong>Copy this token now — it won\'t be shown again.</strong></div>' +
+          '<input type="text" readonly id="agent-token" value="' + esc(justCreated) + '" style="font-family:ui-monospace,monospace;font-size:13px">' +
+          '<div style="font-size:13px;margin:12px 0 6px" class="muted">Claude Code:</div>' +
+          '<input type="text" readonly id="agent-cmd" value="' + esc(cmd) + '" style="font-family:ui-monospace,monospace;font-size:12px">' +
+          '<div style="font-size:13px;margin:12px 0 0" class="muted">Any other MCP client: server URL <code>' + MCP_URL + '</code>, header <code>Authorization: Bearer &lt;token&gt;</code>.</div>' +
+          '<div style="display:flex;gap:8px;margin-top:10px"><button class="copy-chip" id="copy-token">Copy token</button><button class="copy-chip" id="copy-cmd">Copy command</button></div>' +
+        '</div>';
+      }
+      card.innerHTML = '<h3>🤖 Connect an AI agent</h3>' +
+        '<p class="muted" style="margin:0 0 12px;font-size:14px">Let an assistant like Claude create and update your events and guest lists through MCP. It acts as you, but it can never send invitations — you still press Send. Revoke a token any time.</p>' +
+        shown + (rows || '') +
+        '<div style="display:flex;gap:10px;margin-top:12px;flex-wrap:wrap"><input type="text" id="agent-name" maxlength="60" placeholder="Name it — e.g. Claude on my laptop" style="max-width:320px">' +
+        '<button class="btn btn-ghost btn-sm" id="agent-create">Create token</button></div>';
+      document.getElementById('agent-create').addEventListener('click', async function () {
+        this.disabled = true;
+        try {
+          var r = await authFetch('/parties/api/agent-tokens', { method: 'POST', body: JSON.stringify({ name: document.getElementById('agent-name').value }) });
+          var d = await r.json();
+          if (!d.ok) throw new Error(d.error || 'Could not create a token.');
+          loadAgentCard(d.token);
+        } catch (err) { toast(err.message); this.disabled = false; }
+      });
+      Array.prototype.forEach.call(card.querySelectorAll('[data-revoke]'), function (b) {
+        b.addEventListener('click', async function () {
+          if (!confirm('Revoke this token? Any agent using it stops working immediately.')) return;
+          await authFetch('/parties/api/agent-tokens/' + b.getAttribute('data-revoke'), { method: 'DELETE' });
+          toast('Token revoked.');
+          loadAgentCard();
+        });
+      });
+      var ct = document.getElementById('copy-token');
+      if (ct) ct.addEventListener('click', function () { navigator.clipboard.writeText(justCreated).then(function () { toast('Token copied.'); }); });
+      var cc = document.getElementById('copy-cmd');
+      if (cc) cc.addEventListener('click', function () { navigator.clipboard.writeText(document.getElementById('agent-cmd').value).then(function () { toast('Command copied — paste it in your terminal.'); }); });
     }
 
     /* ---- Create event ---- */

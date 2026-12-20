@@ -503,8 +503,10 @@ function sanitizeEventFields(body, { partial }) {
 
 // --- Handlers: host API ---
 
-async function handleCreateEvent(request, env) {
-  const host = await requireHost(request, env);
+// `asHost` is set by the MCP server (parties-mcp.js), which has already
+// authenticated the caller with an agent token; the dashboard passes nothing.
+export async function handleCreateEvent(request, env, asHost) {
+  const host = asHost || await requireHost(request, env);
   if (!host) return json({ ok: false, error: 'unauthorized' }, 401);
   let body; try { body = await request.json(); } catch { return json({ ok: false, error: 'bad json' }, 400); }
 
@@ -540,8 +542,8 @@ async function handleCreateEvent(request, env) {
   return json({ ok: true, event: { id, share_token: shareToken } });
 }
 
-async function handleListEvents(request, env) {
-  const host = await requireHost(request, env);
+export async function handleListEvents(request, env, asHost) {
+  const host = asHost || await requireHost(request, env);
   if (!host) return json({ ok: false, error: 'unauthorized' }, 401);
   const email = await getClerkUserEmail(host.clerkId, env);
   const rows = await env.DB.prepare(
@@ -590,8 +592,8 @@ async function handleListEvents(request, env) {
   return json({ ok: true, events, attending });
 }
 
-async function handleEventDetail(request, env, eventId) {
-  const host = await requireHost(request, env);
+export async function handleEventDetail(request, env, eventId, asHost) {
+  const host = asHost || await requireHost(request, env);
   if (!host) return json({ ok: false, error: 'unauthorized' }, 401);
   const ev = await loadHostEvent(env, eventId, host);
   if (!ev) return json({ ok: false, error: 'not found' }, 404);
@@ -616,8 +618,8 @@ async function handleEventDetail(request, env, eventId) {
   });
 }
 
-async function handleUpdateEvent(request, env, eventId) {
-  const host = await requireHost(request, env);
+export async function handleUpdateEvent(request, env, eventId, asHost) {
+  const host = asHost || await requireHost(request, env);
   if (!host) return json({ ok: false, error: 'unauthorized' }, 401);
   const ev = await loadHostEvent(env, eventId, host);
   if (!ev) return json({ ok: false, error: 'not found' }, 404);
@@ -633,8 +635,8 @@ async function handleUpdateEvent(request, env, eventId) {
   return json({ ok: true });
 }
 
-async function handleAddGuests(request, env, eventId) {
-  const host = await requireHost(request, env);
+export async function handleAddGuests(request, env, eventId, asHost) {
+  const host = asHost || await requireHost(request, env);
   if (!host) return json({ ok: false, error: 'unauthorized' }, 401);
   const ev = await loadHostEvent(env, eventId, host);
   if (!ev) return json({ ok: false, error: 'not found' }, 404);
@@ -1474,3 +1476,6 @@ export async function handleParties(request, env, url) {
   // Host app page for /parties and any sub-path.
   return servePage(env, url.origin, '/parties/index.html');
 }
+
+// For the MCP server, which calls the host handlers outside this router.
+export { ensureSchema as ensurePartySchema };

@@ -7,6 +7,7 @@ import { handleDishes } from './dishes.js';
 import { handleParties, runPartyReminders } from './parties.js';
 import { handleDreamlist } from './dreamlist.js';
 import { handleMontage } from './montage.js';
+import { handlePartiesMcp } from './parties-mcp.js';
 import { runReconciler, runPreScheduler, runWebhookFallback } from './reminders.js';
 
 function newGameId() {
@@ -110,6 +111,8 @@ export default {
       if (path.startsWith('/m/') || path.startsWith('/montage/api/m/') || path.startsWith('/montage/media/')) {
         return handleMontage(request, env, url);
       }
+      // MCP server for AI agents (token-authenticated).
+      if (path === '/mcp' || path === '/mcp/') return handlePartiesMcp(request, env, url);
       // Guest links + the app + its API keep their existing paths.
       if (path.startsWith('/e/') || path === '/parties' || path === '/parties/' || path.startsWith('/parties/')) {
         return handleParties(request, env, url);
@@ -146,6 +149,11 @@ export default {
     // Reminders — AI medication-reminder calls
     if (path === '/reminders' || path === '/reminders/' || path.startsWith('/reminders/')) {
       return handleReminders(request, env, url);
+    }
+
+    // Parties MCP server + agent tokens (before the Parties router)
+    if (path === '/parties/mcp' || path.startsWith('/parties/api/agent-tokens')) {
+      return handlePartiesMcp(request, env, url);
     }
 
     // Parties — event invitations + RSVPs (/e/<token> is the short guest link)
