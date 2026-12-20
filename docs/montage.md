@@ -29,9 +29,11 @@ QR-code photo collection with a live slideshow. Hosts manage montages at
 A party host clicks **Turn on Montage** on the event page. The montage is a
 separate record with `event_id` pointing at the party; party tables are never
 written. The guest invite (`/e/<token>`) then shows **📸 Add your photos**.
-Party montages hand out `partyplusone.com/m/<token>` links; that domain serves
-the guest page, slideshow, feed and media, while the host app stays on
-christopherrathbun.com (Clerk is bound there).
+Every montage — party or standalone — hands out `partyplusone.com/m/<token>`
+links; old `christopherrathbun.com/m/…` links (printed QR codes) redirect there
+permanently. The host app is linked as `partyplusone.com/montage`, which
+forwards to christopherrathbun.com/montage for sign-in until Clerk runs on
+partyplusone.com.
 
 ## Files
 

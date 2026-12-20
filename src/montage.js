@@ -224,11 +224,10 @@ const json = (obj, status = 200) => new Response(JSON.stringify(obj), {
   status, headers: { 'content-type': 'application/json', 'cache-control': 'no-store' },
 });
 
-// Party-linked montages hand guests a partyplusone.com link so the whole
-// party lives on one domain; standalone ones live on christopherrathbun.com.
+// Every guest link — party or standalone — is a Party Plus One link. The
+// host app stays on the main domain until sign-in works on partyplusone.com.
 function guestBase(env, m) {
-  if (m.event_id && env.PARTY_BASE_URL) return env.PARTY_BASE_URL;
-  return env.PUBLIC_BASE_URL || 'https://christopherrathbun.com';
+  return env.PARTY_BASE_URL || env.PUBLIC_BASE_URL || 'https://partyplusone.com';
 }
 
 function links(env, m) {

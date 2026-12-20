@@ -253,7 +253,7 @@ function renderOwners() {
   card.innerHTML = `
     <h2>Co-owners</h2>
     <p class="muted" style="font-size:13px;margin:-4px 0 10px">${mine
-      ? 'They can do everything you can except delete the montage. They sign in at christopherrathbun.com/montage with this email — no invite email is sent, so let them know.'
+      ? 'They can do everything you can except delete the montage. They sign in at partyplusone.com/montage with this email — no invite email is sent, so let them know.'
       : m.role === 'coowner' ? 'This montage was shared with you.' : 'You manage this as a host of the party.'}</p>
     ${rows || '<p class="muted" style="font-size:14px;margin:0 0 10px">Just you so far.</p>'}
     ${mine ? `<form class="linkrow" id="owner-form"><input type="text" inputmode="email" autocomplete="email" id="owner-email" placeholder="friend@example.com" /><button class="btn btn-ghost btn-sm" type="submit">Add</button></form>` : ''}

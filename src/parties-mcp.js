@@ -17,7 +17,7 @@ const SERVER_INFO = { name: 'party-plus-one', title: 'Party Plus One', version: 
 const TOKEN_PREFIX = 'ppo_';
 const MAX_TOKENS_PER_HOST = 10;
 const MAX_AGENT_EVENTS_PER_DAY = 50;
-const DASHBOARD = 'https://christopherrathbun.com/parties';
+const DASHBOARD = 'https://partyplusone.com/app';
 
 // --- Pure helpers (unit-tested in test/parties-mcp.test.mjs) ---
 

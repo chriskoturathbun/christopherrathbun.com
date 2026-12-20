@@ -765,7 +765,7 @@
           '<div style="display:flex;gap:8px;flex-wrap:wrap">' +
             '<a class="copy-chip" style="text-decoration:none" href="' + esc(m.links.show) + '" target="_blank" rel="noopener">▶ Open slideshow</a>' +
             '<button class="copy-chip" id="montage-copy">🔗 Copy upload link</button>' +
-            '<a class="copy-chip" style="text-decoration:none" href="/montage#/m/' + esc(m.id) + '">⚙️ Manage, print QR &amp; download album</a>' +
+            '<a class="copy-chip" style="text-decoration:none" href="https://partyplusone.com/montage#/m/' + esc(m.id) + '">⚙️ Manage, print QR &amp; download album</a>' +
           '</div>' +
         '</div>';
       document.getElementById('montage-copy').addEventListener('click', function () {
@@ -847,7 +847,7 @@
           '</div>' +
           '<div class="head-actions">' +
             '<button class="copy-chip" id="copy-share">🔗 Copy open invite link</button>' +
-            '<a class="copy-chip" href="/e/' + esc(ev.share_token) + '" target="_blank" rel="noopener" style="text-decoration:none">👀 Preview guest page</a>' +
+            '<a class="copy-chip" href="' + esc(ev.share_link) + '" target="_blank" rel="noopener" style="text-decoration:none">👀 Preview guest page</a>' +
             '<button class="copy-chip" id="settings-toggle">⚙️ Event settings</button>' +
             (ev.status === 'active' ? '<button class="copy-chip" id="cancel-ev">Cancel event</button>' : '') +
           '</div>' +

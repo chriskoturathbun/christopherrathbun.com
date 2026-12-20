@@ -2,7 +2,7 @@
 
 Lets an AI agent create and manage Party Plus One events for a host.
 
-- **Endpoint:** `https://partyplusone.com/mcp` (also `christopherrathbun.com/parties/mcp`)
+- **Endpoint:** `https://partyplusone.com/mcp` (also `christopherrathbun.com/parties/mcp`). Error messages point hosts to `partyplusone.com/app`.
 - **Transport:** MCP Streamable HTTP, stateless: JSON-RPC over POST, JSON responses, no SSE stream (GET returns 405). Protocol versions 2025-06-18, 2025-03-26, 2024-11-05.
 - **Auth:** `Authorization: Bearer ppo_…`, a personal agent token the host creates in the dashboard's **Connect an AI agent** panel. The token acts as that host. It is shown once; only its SHA-256 hash is stored. Hosts can have up to 10 tokens and revoke any of them.
 - **Code:** `src/parties-mcp.js`; tests in `test/parties-mcp.test.mjs`.

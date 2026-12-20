@@ -122,7 +122,12 @@ export default {
       // send hosts across. Guests never sign in, so everything guest-facing
       // stays on this domain. (Proper fix later: Clerk satellite domain.)
       if (path === '/app' || path === '/app/' || path.startsWith('/app/')) {
-        return Response.redirect('https://christopherrathbun.com/parties', 302);
+        return Response.redirect('https://christopherrathbun.com/parties' + url.search, 302);
+      }
+      // Montage's host app signs in on the main domain too (the #/m/<id>
+      // fragment survives the redirect in the browser).
+      if (path === '/montage' || path === '/montage/') {
+        return Response.redirect('https://christopherrathbun.com/montage' + url.search, 302);
       }
       // Real static files (the landing bundle lives under /landing/).
       if (/\.(js|css|png|jpg|jpeg|svg|ico|webmanifest|map|webp|mp4|woff2?)$/.test(path)) {
@@ -154,6 +159,14 @@ export default {
     // Parties MCP server + agent tokens (before the Parties router)
     if (path === '/parties/mcp' || path.startsWith('/parties/api/agent-tokens')) {
       return handlePartiesMcp(request, env, url);
+    }
+
+    // Guest links belong to Party Plus One. Old christopherrathbun.com/e/…
+    // and /m/… links (shared, texted, printed as QR codes) move permanently.
+    // Only at the edge: under `wrangler dev` every request looks like this
+    // host, and local testing needs these pages served here.
+    if ((path.startsWith('/e/') || path.startsWith('/m/')) && request.headers.get('cf-ray')) {
+      return Response.redirect(`${env.PARTY_BASE_URL || 'https://partyplusone.com'}${path}${url.search}`, 301);
     }
 
     // Parties — event invitations + RSVPs (/e/<token> is the short guest link)
