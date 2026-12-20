@@ -312,6 +312,37 @@ export async function montageForEvent(env, eventId) {
   }
 }
 
+// The newest visible photos of each event's montage, for the Party Plus One
+// dashboard tiles. { [eventId]: { count, photos: [url…], guest } }. Hidden
+// items never appear. Safe to call before Montage has ever been used.
+export async function montagePreviewsForEvents(env, eventIds, perEvent = 4) {
+  const out = {};
+  const ids = [...new Set((eventIds || []).filter(Boolean))].slice(0, 200);
+  if (!ids.length) return out;
+  try {
+    await ensureSchema(env);
+    const ms = await env.DB.prepare(
+      `SELECT * FROM montages WHERE event_id IN (${ids.map(() => '?').join(',')})`
+    ).bind(...ids).all();
+    for (const m of ms.results || []) {
+      if (out[m.event_id]) continue;
+      const [rows, n] = await Promise.all([
+        env.DB.prepare(
+          `SELECT id, kind, content_type, original_key, display_key FROM montage_items
+            WHERE montage_id = ? AND hidden = 0 AND (display_key IS NOT NULL OR original_key IS NOT NULL)
+            ORDER BY rowid DESC LIMIT ?`
+        ).bind(m.id, perEvent * 2).all(),
+        env.DB.prepare(
+          `SELECT COUNT(*) AS n FROM montage_items WHERE montage_id = ? AND hidden = 0 AND (display_key IS NOT NULL OR original_key IS NOT NULL)`
+        ).bind(m.id).first(),
+      ]);
+      const photos = (rows.results || []).map(r => feedItem(r, m.id).display).filter(Boolean).slice(0, perEvent);
+      out[m.event_id] = { count: n?.n || 0, photos, ...links(env, m) };
+    }
+  } catch { /* previews are decoration — never fail the dashboard */ }
+  return out;
+}
+
 // --- Host API ---
 
 async function handleListMontages(env, url, user) {

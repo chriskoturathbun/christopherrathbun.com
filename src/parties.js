@@ -2,7 +2,7 @@
 // from a link with no account and no questions. Host side is Clerk-gated;
 // the guest side is identified purely by an unguessable token in the URL.
 import { normalizePhone } from './reminders.js';
-import { montageForEvent } from './montage.js';
+import { montageForEvent, montagePreviewsForEvents } from './montage.js';
 import { verifyClerkJWT, getClerkUserEmail } from './reminders-clerk.js';
 import { sendResendEmail, sendTwilioSms } from './reminders-alerts.js';
 
@@ -559,6 +559,7 @@ async function handleListEvents(request, env) {
     when_text: formatEventWhen(ev.starts_at, ev.timezone), location: ev.location, status: ev.status,
     guest_count: ev.guest_count, yes_count: ev.yes_count, plus_ones: ev.plus_ones,
     share_token: ev.share_token, cover_theme: ev.cover_theme,
+    cover_image_url: ev.cover_image_url || null,
     cohosted: ev.host_clerk_id !== host.clerkId,
   }));
 
@@ -567,7 +568,8 @@ async function handleListEvents(request, env) {
   let attending = [];
   if (email) {
     const att = await env.DB.prepare(
-      `SELECT g.token, g.rsvp, e.title, e.emoji, e.starts_at, e.timezone, e.location, e.status, e.host_name
+      `SELECT g.token, g.rsvp, e.id AS event_id, e.title, e.emoji, e.starts_at, e.timezone, e.location, e.status, e.host_name,
+              e.cover_theme, e.cover_image_url
        FROM party_guests g JOIN party_events e ON e.id = g.event_id
        WHERE g.email = ? AND e.host_clerk_id != ? AND e.status = 'active'
        ORDER BY e.starts_at IS NULL, e.starts_at`
@@ -576,8 +578,15 @@ async function handleListEvents(request, env) {
       title: a.title, emoji: a.emoji, rsvp: a.rsvp, host_name: a.host_name,
       when_text: formatEventWhen(a.starts_at, a.timezone), location: a.location,
       link: rsvpLink(env, a.token),
+      cover_theme: a.cover_theme, cover_image_url: a.cover_image_url || null,
+      event_id: a.event_id,
     }));
   }
+  // Event photos from Montage, for the tiles. Guests see only what the
+  // public gallery already shows.
+  const previews = await montagePreviewsForEvents(env, [...events.map(e => e.id), ...attending.map(a => a.event_id)]);
+  for (const e of events) e.montage = previews[e.id] || null;
+  for (const a of attending) { a.montage = previews[a.event_id] || null; delete a.event_id; }
   return json({ ok: true, events, attending });
 }
 
