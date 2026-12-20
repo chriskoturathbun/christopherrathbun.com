@@ -5,7 +5,7 @@ import {
   MAX_FILE_BYTES,
 } from '../public/montage/rules.js';
 import {
-  parseRange, validateItemRequest, sanitizeMontageFields, feedItem, mediaKey, isLocalDev, escapeHtml,
+  parseRange, validateItemRequest, sanitizeMontageFields, feedItem, mediaKey, isLocalDev, escapeHtml, normalizeEmail,
 } from '../src/montage.js';
 
 let pass = 0, fail = 0;
@@ -88,6 +88,12 @@ const vid = feedItem({ id: 'v', kind: 'video', content_type: 'video/quicktime', 
 eq([vid.video, vid.display], ['/montage/media/m1/v/original', '/montage/media/m1/v/display'], 'video carries poster and source');
 eq(mediaKey('m', 'i', 'display', 'jpg'), 'montage/m/i/display.jpg', 'R2 key layout');
 eq(escapeHtml('<a "b">'), '&lt;a &quot;b&quot;&gt;', 'escapeHtml');
+
+// --- co-owner emails ---
+eq(normalizeEmail('  Sam@Example.COM '), 'sam@example.com', 'email trimmed and lowercased');
+eq(normalizeEmail('nope'), null, 'not an email');
+eq(normalizeEmail('a b@c.co'), null, 'spaces rejected');
+eq(normalizeEmail(null), null, 'null rejected');
 
 // --- dev gate ---
 const req = (h) => ({ headers: new Map(Object.entries(h)) });

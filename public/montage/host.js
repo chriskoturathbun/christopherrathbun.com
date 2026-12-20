@@ -143,6 +143,7 @@ function card(m) {
     <h3>${esc(m.title)}</h3>
     <div class="meta">${m.stats.items} item${m.stats.items === 1 ? '' : 's'} · ${fmtBytes(m.stats.bytes)}${m.event ? ` · 🎉 ${esc(m.event.title)}` : ''}</div>
     <span class="pill ${m.status}">${m.status === 'open' ? 'Taking uploads' : 'Uploads closed'}</span>
+    ${m.role === 'coowner' ? '<span class="pill">Shared with you</span>' : m.owners && m.owners.length ? `<span class="pill">+${m.owners.length} co-owner${m.owners.length === 1 ? '' : 's'}</span>` : ''}
   </a>`;
 }
 
@@ -195,6 +196,7 @@ function renderDetail() {
           <div class="setting"><span>Each photo shows for</span><select id="s-speed">${speedOpts}</select></div>
           <div class="setting"><span>Slideshow link</span><button class="btn btn-ghost btn-sm" id="copy-show">Copy</button></div>
         </section>
+        <section class="glass card" style="margin-top:14px" id="owners-card"></section>
       </div>
       <section class="glass card">
         <div class="uploads-head">
@@ -209,11 +211,12 @@ function renderDetail() {
         <p class="empty" id="h-empty">Nothing yet. Share the QR — uploads show up here live, and you can hide anything with one tap.</p>
       </section>
     </div>
-    <div class="danger">${state.clerk || state.dev ? '<button id="del-m">Delete this montage and everything in it</button>' : ''}</div>`;
+    <div class="danger">${m.role === 'owner' ? '<button id="del-m">Delete this montage and everything in it</button>' : ''}</div>`;
   bindTopbar();
   renderStats();
 
   qrSvg(m.links.guest).then(svg => { $('qr').innerHTML = svg; }).catch(() => { $('qr').innerHTML = '<p class="muted" style="padding:20px;color:#333">QR unavailable offline — use the link.</p>'; });
+  renderOwners();
   $('copy-guest').onclick = () => copy(m.links.guest);
   $('copy-show').onclick = () => copy(m.links.show);
   $('dl-qr').onclick = downloadQr;
@@ -234,6 +237,59 @@ function renderDetail() {
   $('dl-all').onclick = downloadAlbum;
   const del = $('del-m');
   if (del) del.onclick = deleteMontage;
+}
+
+/* ---------- Co-owners ---------- */
+
+// Same model as Party Plus One co-hosts: add an email; when that person signs
+// in with it, the montage is in their list. No email is sent — tell them.
+function renderOwners() {
+  const m = state.m;
+  const card = $('owners-card');
+  if (!card) return;
+  const mine = m.role === 'owner';
+  const rows = (m.owners || []).map(e => `<div class="owner-row"><span>${esc(e)}</span>${
+    mine ? `<button class="owner-x" data-email="${esc(e)}" title="Remove">✕</button>` : ''}</div>`).join('');
+  card.innerHTML = `
+    <h2>Co-owners</h2>
+    <p class="muted" style="font-size:13px;margin:-4px 0 10px">${mine
+      ? 'They can do everything you can except delete the montage. They sign in at christopherrathbun.com/montage with this email — no invite email is sent, so let them know.'
+      : m.role === 'coowner' ? 'This montage was shared with you.' : 'You manage this as a host of the party.'}</p>
+    ${rows || '<p class="muted" style="font-size:14px;margin:0 0 10px">Just you so far.</p>'}
+    ${mine ? `<form class="linkrow" id="owner-form"><input type="text" inputmode="email" autocomplete="email" id="owner-email" placeholder="friend@example.com" /><button class="btn btn-ghost btn-sm" type="submit">Add</button></form>` : ''}
+    ${m.role === 'coowner' ? '<div class="btnrow"><button class="btn btn-ghost btn-sm" id="owner-leave">Leave this montage</button></div>' : ''}`;
+  card.querySelectorAll('.owner-x').forEach(b => { b.onclick = () => removeOwner(b.dataset.email); });
+  const f = $('owner-form');
+  if (f) f.onsubmit = async (e) => {
+    e.preventDefault();
+    const email = $('owner-email').value.trim();
+    if (!email) return;
+    try {
+      const d = await api(`/montage/api/montages/${m.id}/owners`, { method: 'POST', body: JSON.stringify({ email }) });
+      m.owners = d.owners; renderOwners(); toast(`Added ${email}. Tell them to sign in with that email.`);
+    } catch (err) { toast(err.message); }
+  };
+  const leave = $('owner-leave');
+  if (leave) leave.onclick = async () => {
+    if (!confirm('Leave this montage? You will lose access until the owner adds you again.')) return;
+    const me = await myEmail();
+    if (!me) return toast("Couldn't tell which email you're signed in with.");
+    try { await api(`/montage/api/montages/${m.id}/owners`, { method: 'DELETE', body: JSON.stringify({ email: me }) }); location.hash = '#/'; }
+    catch (err) { toast(err.message); }
+  };
+}
+
+async function myEmail() {
+  if (state.dev) return state.dev.email || null;
+  return state.clerk?.user?.primaryEmailAddress?.emailAddress?.toLowerCase() || null;
+}
+
+async function removeOwner(email) {
+  if (!confirm(`Remove ${email}? They lose access to this montage.`)) return;
+  try {
+    const d = await api(`/montage/api/montages/${state.m.id}/owners`, { method: 'DELETE', body: JSON.stringify({ email }) });
+    state.m.owners = d.owners; renderOwners(); toast('Removed.');
+  } catch (e) { toast(e.message); }
 }
 
 function renderStats() {

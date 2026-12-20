@@ -10,6 +10,11 @@ QR-code photo collection with a live slideshow. Hosts manage montages at
   sign, an upload link and a slideshow link. They can close uploads, pick the
   music and slide speed, hide or delete any item, and download every original
   as a zip.
+- **Co-owners**: the creator adds people by email (up to 10). When they sign
+  in with that email the montage is in their list, and they can do everything
+  except delete it or change who the co-owners are; they can leave. No email
+  is sent — same model as Party Plus One co-hosts. Party montages are also
+  managed by the party's host and co-hosts.
 - **Guest** scans, optionally types a first name, and picks photos/videos (or
   drops them on desktop). Each file is checked on its own: any photo of any
   size, videos up to 10 seconds, 100 MB per file. A refused file never stops
@@ -40,7 +45,7 @@ christopherrathbun.com (Clerk is bound there).
 | QR codes | `public/montage/qr.js` (loads `qrcode-generator` from jsDelivr) |
 | Tests | `test/montage.test.mjs` |
 
-Storage: D1 tables `montages`, `montage_items` (created on demand); files in the
+Storage: D1 tables `montages`, `montage_items`, `montage_owners` (created on demand); files in the
 `PARTY_UPLOADS` R2 bucket under `montage/<montageId>/<itemId>/`.
 
 ## Uploads, step by step

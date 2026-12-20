@@ -18,12 +18,18 @@ const MAX_ITEMS_PER_MONTAGE = 3000;
 const MAX_BYTES_PER_MONTAGE = 25 * 1024 * 1024 * 1024;
 const MAX_UPLOADS_PER_IP_PER_HOUR = 300;
 const MAX_MONTAGES_PER_OWNER = 100;
+const MAX_COOWNERS = 10;
 const MAX_TITLE = 120;
 
 export const MUSIC_TRACKS = ['glow', 'groove', 'dreamy', 'sunny'];
 export const SLIDE_SECONDS = [4, 6, 8, 12];
 
 // --- Pure helpers (unit-tested in test/montage.test.mjs) ---
+
+export function normalizeEmail(s) {
+  const e = typeof s === 'string' ? s.trim().toLowerCase() : '';
+  return /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e) && e.length <= 254 ? e : null;
+}
 
 export function escapeHtml(s) {
   return String(s == null ? '' : s)
@@ -202,6 +208,14 @@ async function ensureSchema(env) {
       created_at TEXT NOT NULL DEFAULT (datetime('now')))`),
     db.prepare(`CREATE INDEX IF NOT EXISTS idx_montage_items_m ON montage_items (montage_id, created_at)`),
     db.prepare(`CREATE INDEX IF NOT EXISTS idx_montage_items_ip ON montage_items (montage_id, uploader_ip, created_at)`),
+    // Co-owners, by the email they sign in with — same model as party co-hosts.
+    db.prepare(`CREATE TABLE IF NOT EXISTS montage_owners (
+      montage_id TEXT NOT NULL,
+      email TEXT NOT NULL,
+      added_by TEXT,
+      added_at TEXT NOT NULL DEFAULT (datetime('now')),
+      PRIMARY KEY (montage_id, email))`),
+    db.prepare(`CREATE INDEX IF NOT EXISTS idx_montage_owners_email ON montage_owners (email)`),
   ]);
   schemaReady = true;
 }
@@ -242,9 +256,14 @@ async function requireUser(request, env) {
   return { clerkId: payload.sub, name, email: (payload.email || '').toLowerCase() || null };
 }
 
+// Clerk's session token carries no email, so it comes from the Backend API —
+// once per user per isolate.
+const emailCache = new Map();
 async function emailOf(user, env) {
   if (user.email || user.dev) return user.email;
+  if (emailCache.has(user.clerkId)) return (user.email = emailCache.get(user.clerkId));
   user.email = await getClerkUserEmail(user.clerkId, env);
+  if (user.email) emailCache.set(user.clerkId, user.email);
   return user.email;
 }
 
@@ -264,12 +283,50 @@ async function partyEventFor(env, eventId, user) {
   return co ? ev : null;
 }
 
+// Who may manage a montage: its creator, anyone it was shared with by email,
+// and — for a party montage — the party's host and co-hosts. Sets m.role.
 async function loadHostMontage(env, id, user) {
   const m = await env.DB.prepare('SELECT * FROM montages WHERE id = ?').bind(id).first();
   if (!m) return null;
-  if (m.owner_clerk_id === user.clerkId) return m;
-  if (m.event_id && await partyEventFor(env, m.event_id, user)) return m;
+  if (m.owner_clerk_id === user.clerkId) return Object.assign(m, { role: 'owner' });
+  const email = await emailOf(user, env);
+  if (email) {
+    const co = await env.DB.prepare('SELECT 1 AS ok FROM montage_owners WHERE montage_id = ? AND email = ?').bind(m.id, email).first();
+    if (co) return Object.assign(m, { role: 'coowner' });
+  }
+  if (m.event_id && await partyEventFor(env, m.event_id, user)) return Object.assign(m, { role: 'cohost' });
   return null;
+}
+
+async function ownersOf(env, montageId) {
+  const r = await env.DB.prepare('SELECT email FROM montage_owners WHERE montage_id = ? ORDER BY added_at').bind(montageId).all();
+  return (r.results || []).map(x => x.email);
+}
+
+async function handleAddOwner(request, env, m, user) {
+  let body = {};
+  try { body = await request.json(); } catch {}
+  const email = normalizeEmail(body.email);
+  if (!email) return json({ error: 'Enter a valid email address.' }, 400);
+  if (email === (await emailOf(user, env))) return json({ error: "That's you — you already own this montage." }, 400);
+  const n = await env.DB.prepare('SELECT COUNT(*) AS n FROM montage_owners WHERE montage_id = ?').bind(m.id).first();
+  if ((n?.n || 0) >= MAX_COOWNERS) return json({ error: `A montage can have up to ${MAX_COOWNERS} co-owners.` }, 400);
+  await env.DB.prepare('INSERT OR IGNORE INTO montage_owners (montage_id, email, added_by) VALUES (?, ?, ?)')
+    .bind(m.id, email, user.clerkId).run();
+  return json({ owners: await ownersOf(env, m.id) });
+}
+
+async function handleRemoveOwner(request, env, m, user) {
+  let body = {};
+  try { body = await request.json(); } catch {}
+  const email = normalizeEmail(body.email);
+  if (!email) return json({ error: 'Enter a valid email address.' }, 400);
+  // The creator removes anyone; a co-owner may only remove themselves.
+  if (m.role !== 'owner' && email !== (await emailOf(user, env))) {
+    return json({ error: 'Only the person who made this montage can remove co-owners.' }, 403);
+  }
+  await env.DB.prepare('DELETE FROM montage_owners WHERE montage_id = ? AND email = ?').bind(m.id, email).run();
+  return json({ owners: await ownersOf(env, m.id) });
 }
 
 async function stats(env, montageId) {
@@ -282,7 +339,7 @@ async function stats(env, montageId) {
   return { items: r?.n || 0, bytes: r?.bytes || 0, hidden: r?.hidden || 0 };
 }
 
-async function hostView(env, m) {
+async function hostView(env, m, role) {
   let event = null;
   if (m.event_id) {
     event = await env.DB.prepare('SELECT id, title, emoji FROM party_events WHERE id = ?')
@@ -293,6 +350,8 @@ async function hostView(env, m) {
     music_on: !!m.music_on, music_track: m.music_track, slide_seconds: m.slide_seconds,
     event, links: links(env, m), version: m.version, created_at: m.created_at,
     stats: await stats(env, m.id),
+    role: role || m.role || 'owner',
+    owners: await ownersOf(env, m.id),
   };
 }
 
@@ -352,11 +411,17 @@ async function handleListMontages(env, url, user) {
     if (!ev) return json({ error: 'not found' }, 404);
     const m = await env.DB.prepare('SELECT * FROM montages WHERE event_id = ? ORDER BY created_at LIMIT 1')
       .bind(eventId).first();
-    return json({ montage: m ? await hostView(env, m) : null });
+    return json({ montage: m ? await hostView(env, m, m.owner_clerk_id === user.clerkId ? 'owner' : 'cohost') : null });
   }
+  // Mine, plus any shared with the email I sign in with.
+  const email = await emailOf(user, env);
   const rows = await env.DB.prepare(
-    'SELECT * FROM montages WHERE owner_clerk_id = ? ORDER BY created_at DESC LIMIT 200'
-  ).bind(user.clerkId).all();
+    `SELECT m.*, CASE WHEN m.owner_clerk_id = ?1 THEN 'owner' ELSE 'coowner' END AS role
+       FROM montages m
+      WHERE m.owner_clerk_id = ?1
+         OR (?2 IS NOT NULL AND m.id IN (SELECT montage_id FROM montage_owners WHERE email = ?2))
+      ORDER BY m.created_at DESC LIMIT 200`
+  ).bind(user.clerkId, email || null).all();
   const out = [];
   for (const m of rows.results || []) out.push(await hostView(env, m));
   return json({ montages: out, me: { name: user.name || null } });
@@ -402,7 +467,7 @@ async function handleUpdateMontage(request, env, m) {
     ).bind(...keys.map(k => fields[k]), m.id).run();
   }
   const fresh = await env.DB.prepare('SELECT * FROM montages WHERE id = ?').bind(m.id).first();
-  return json({ montage: await hostView(env, fresh) });
+  return json({ montage: await hostView(env, fresh, m.role) });
 }
 
 async function deleteObjects(env, keys) {
@@ -418,6 +483,7 @@ async function handleDeleteMontage(env, m) {
   await deleteObjects(env, (rows.results || []).flatMap(r => [r.original_key, r.display_key]));
   await env.DB.batch([
     env.DB.prepare('DELETE FROM montage_items WHERE montage_id = ?').bind(m.id),
+    env.DB.prepare('DELETE FROM montage_owners WHERE montage_id = ?').bind(m.id),
     env.DB.prepare('DELETE FROM montages WHERE id = ?').bind(m.id),
   ]);
   return json({ ok: true });
@@ -608,8 +674,8 @@ async function asset(env, origin, path) {
 
 function devScript(request, env) {
   if (!isLocalDev(request, env)) return '';
-  const [clerkId, name] = String(env.MONTAGE_DEV_USER).split('|');
-  return `<script>window.__MONTAGE_DEV__=${JSON.stringify({ clerkId, name: name || 'Dev User' })}</script>`;
+  const [clerkId, name, email] = String(env.MONTAGE_DEV_USER).split('|');
+  return `<script>window.__MONTAGE_DEV__=${JSON.stringify({ clerkId, name: name || 'Dev User', email: (email || '').toLowerCase() || null })}</script>`;
 }
 
 function html(body) {
@@ -709,6 +775,14 @@ export async function handleMontage(request, env, url) {
         if (m.owner_clerk_id !== user.clerkId) return json({ error: 'Only the person who made this montage can delete it.' }, 403);
         return handleDeleteMontage(env, m);
       }
+    }
+    if (tail[0] === 'owners' && tail.length === 1) {
+      if (method === 'GET') return json({ owners: await ownersOf(env, m.id) });
+      if (method === 'POST') {
+        if (m.role !== 'owner') return json({ error: 'Only the person who made this montage can add co-owners.' }, 403);
+        return handleAddOwner(request, env, m, user);
+      }
+      if (method === 'DELETE') return handleRemoveOwner(request, env, m, user);
     }
     if (tail[0] === 'items' && tail.length === 1 && method === 'GET') return handleHostItems(env, m);
     if (tail[0] === 'items' && tail.length === 2) {
